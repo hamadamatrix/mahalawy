@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.hamadamatrix.twa",
+      "sha256_cert_fingerprints": [
+        "7C:D1:F6:72:90:F2:8A:8F:44:FD:EB:9C:A2:CE:9E:B3:D0:2A:4A:4C:97:63:D0:AC:14:D9:24:B3:D4:D2:7C:62"
+      ]
+    }
+  }
+]
