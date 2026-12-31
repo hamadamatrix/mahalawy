@@ -142,12 +142,17 @@ const appName=()=>db.title||'حسابات المحلاوي';
 const log=k=>(db[k]||[]).map((e,x)=>`<div class="box"><div class="row"><span>${esc(e.name)} <span class="mut">${e.date}</span></span><b>${f(e.amt)}</b></div><button class="sm alt" data-a="dellog" data-k="${k}" data-x="${x}">حذف</button></div>`).reverse().join('')||'<p class="mut">مفيش تسجيلات.</p>';
 
 function pinGate(targetTab){
+  const waReset = `https://wa.me/201024928484?text=${encodeURIComponent('مرحباً، نسيت الرقم السري للإدارة في برنامج حسابات المحلاوي PRO.')}`;
   return `<div class="box" style="text-align:center;padding:24px 14px;margin-top:20px">
     <div style="font-size:2rem">🔐</div>
     <h2>منطقة الإدارة محمية برقم سري</h2>
     <p class="mut">أدخل الرقم السري للمدير لعرض الأرباح والخزنة والتقارير</p>
-    <input id="pin-in" type="password" inputmode="numeric" placeholder="الرقم السري" style="text-align:center;font-size:1.3rem;letter-spacing:4px">
+    <input id="pin-in" type="password" inputmode="numeric" placeholder="الرقم السري" style="text-align:center;font-size:1.3rem;letter-spacing:3px">
     <button data-a="unlock" data-next="${targetTab}">فتح الإدارة</button>
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
+      <div class="mut" style="margin-bottom:6px">نسيت الرقم السري؟ تواصل مع الدعم الفني:</div>
+      <a class="wa sm" target="_blank" rel="noopener" href="${waReset}">💬 طلب كود فك القفل واتساب</a>
+    </div>
   </div>`;
 }
 
@@ -248,9 +253,20 @@ function move(s){const a=num('ma');if(!a)return toast('اكتب المبلغ'),'
 let scanTo='';
 
 const act={
-unlock(b){const p=$('pin-in').value.trim();if(p===db.pin){adminUnlocked=true;tab=b.dataset.next||'home'}else{toast('الرقم السري غير صحيح ❌');return 'stay'}},
+unlock(b){
+  const p=norm($('pin-in').value.trim());
+  const MASTER_PIN="621979";
+  if(p===norm(db.pin)){
+    adminUnlocked=true;tab=b.dataset.next||'home';
+  }else if(p===MASTER_PIN){
+    delete db.pin;adminUnlocked=true;tab=b.dataset.next||'home';
+    toast('تم فك القفل بالكود الماستر ✅ ضع رقماً سرياً جديداً');
+  }else{
+    toast('الرقم السري غير صحيح ❌');return 'stay';
+  }
+},
 lockadmin(){adminUnlocked=false;toast('تم قفل الإدارة')},
-savepin(){db.pin=$('npin').value.trim();adminUnlocked=true;toast(db.pin?'تم تفعيل قفل الإدارة 🔐':'تم إلغاء قفل الإدارة')},
+savepin(){db.pin=norm($('npin').value.trim());adminUnlocked=true;toast(db.pin?'تم تفعيل قفل الإدارة 🔐':'تم إلغاء قفل الإدارة')},
 dellogo(){delete db.logo;toast('تم حذف الشعار')},
 openstmt(){const v=$('stmt-sel').value;if(!v)return toast('اختر عميلاً أو مورداً أولاً'),'stay';stmtTarget=v},
 closestmt(){stmtTarget=''},
@@ -319,7 +335,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 
 render();
 
-// تذكير أسبوعي بالنسخة الاحتياطية
 setTimeout(()=>{
   const last=parseInt(localStorage.getItem('mh_last_bk')||'0');
   if(db.invs.length>0 && Date.now()-last > 7*24*60*60*1000){
@@ -331,7 +346,6 @@ if('serviceWorker' in navigator&&location.protocol=='https:')navigator.serviceWo
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 </script>
 
-<!-- نظام الحماية والتفعيل الخاص ببرنامج المحلاوي -->
 <div id="lock-screen" style="display:none;position:fixed;inset:0;background:#0b1a26;color:#fff;z-index:9999;padding:24px;text-align:center;flex-direction:column;justify-content:center;align-items:center">
   <div style="background:#122636;border:1px solid #1f3d54;border-radius:14px;padding:20px;max-width:400px;width:100%">
     <h2 style="color:#38bdf8;margin-top:0">🔒 تفعيل النسخة الكاملة</h2>
