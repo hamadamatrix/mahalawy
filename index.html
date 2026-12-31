@@ -18,7 +18,7 @@ h1{font-size:1.25rem;margin:4px 0 12px}h2{font-size:1rem;margin:18px 0 6px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
 input,select,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;width:100%;margin-bottom:8px}
 button,.wa{background:var(--acc);color:var(--on);border:0;font-weight:700;cursor:pointer}
-.sm{width:auto;padding:5px 10px;margin:4px 0 0 4px;font-size:.82rem}
+.sm{width:auto;padding:6px 12px;margin:4px 0 0 4px;font-size:.84rem}
 .alt{background:none;color:var(--acc);border:1px solid var(--line)}
 .wa{display:inline-block;border-radius:8px;text-decoration:none}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px}.mut{color:var(--mut);font-size:.85rem}.warn{color:var(--warn)}.ok{color:var(--ok)}
@@ -28,12 +28,6 @@ nav button{background:none;color:var(--mut);border-radius:0;margin:0;padding:11p
 nav button.on{color:var(--acc);box-shadow:inset 0 3px var(--acc)}
 #msg{z-index:30;position:fixed;bottom:80px;left:12px;right:12px;background:var(--ink);color:var(--bg);padding:8px;border-radius:8px;text-align:center;display:none}
 .logo-prev{max-height:64px;max-width:140px;border-radius:8px;display:block;margin:6px 0}
-@media print{
-  body{background:#fff;color:#000}
-  nav,#msg,.no-print{display:none!important}
-  main{max-width:80mm;padding:0;margin:0}
-  .box{border:0;border-bottom:1px dashed #000;border-radius:0;padding:4px 0}
-}
 </style>
 </head>
 <body>
@@ -51,7 +45,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const f=n=>(Math.round(n*100)/100).toLocaleString('en');
 const num=i=>Math.max(0,parseFloat($(i).value)||0);
 const today=()=>new Date().toLocaleDateString('en-CA');
-function toast(t){const m=$('msg');m.textContent=t;m.style.display='block';setTimeout(()=>m.style.display='none',2600)}
+function toast(t){const m=$('msg');m.textContent=t;m.style.display='block';setTimeout(()=>m.style.display='none',2800)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('تعذر الحفظ، خد نسخة احتياطية')}}
 const total=v=>v.lines.reduce((s,l)=>s+l.q*l.p,0)-v.disc;
 const profit=v=>total(v)-v.lines.reduce((s,l)=>s+l.q*l.c,0);
@@ -104,34 +98,41 @@ function picture(v,onReady){
   });
 }
 
-function sharePic(v){
-  picture(v,url=>{
-    const bin=atob(url.split(',')[1]),file=new File([Uint8Array.from(bin,c=>c.charCodeAt(0))],`invoice-${v.n}.png`,{type:'image/png'});
-    const down=()=>{const a=document.createElement('a');a.href=url;a.download=file.name;a.click();toast('لو الصورة ما نزلتش، استخدم زرار واتساب')};
-    if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file]}).catch(e=>{if(e.name!='AbortError')down()});else down();
-  });
+function formatWaPhone(raw){
+  let p=norm(raw||'').replace(/[^0-9]/g,'');
+  if(/^01\d{9}$/.test(p)) return '2'+p;
+  if(/^201\d{9}$/.test(p)) return p;
+  if(p.length>=10) return p;
+  return '';
 }
 
-function printReceipt(v){
-  const t=total(v),rest=t-v.paid;
-  const w=window.open('','_blank','width=350,height=600');
-  if(!w)return toast('اسمح بفتح النوافذ المنبثقة للطباعة');
-  w.document.write(`<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>فاتورة ${v.n}</title><style>body{font-family:sans-serif;width:72mm;margin:auto;padding:8px;font-size:13px;color:#000}h2,p{margin:4px 0;text-align:center}hr{border:0;border-top:1px dashed #000;margin:6px 0}table{width:100%;border-collapse:collapse}td,th{padding:3px 0;text-align:right}.l{text-align:left}.b{font-weight:bold;font-size:15px}</style></head><body>
-  ${db.logo?`<div style="text-align:center"><img src="${db.logo}" style="max-height:50px"></div>`:''}
-  <h2>${esc(appName())}</h2>${db.tel?`<p>${esc(db.tel)}</p>`:''}<hr>
-  <div>بيان ${v.kind=='sale'?'بيع':'شراء'} #${v.n} | ${v.date}</div>
-  <div>${v.kind=='sale'?'العميل':'المورد'}: ${esc(v.name)}</div>${v.phone?`<div>ت: ${esc(v.phone)}</div>`:''}<hr>
-  <table><tr><th>الصنف</th><th>ك</th><th>سعر</th><th class="l">قيمة</th></tr>
-  ${v.lines.map(l=>`<tr><td>${esc(l.name)}</td><td>${l.q}</td><td>${f(l.p)}</td><td class="l">${f(l.q*l.p)}</td></tr>`).join('')}
-  </table><hr>
-  ${v.disc?`<div>الخصم: <span style="float:left">${f(v.disc)} ج</span></div>`:''}
-  <div class="b">الإجمالي: <span style="float:left">${f(t)} ج</span></div>
-  <div>المدفوع: <span style="float:left">${f(v.paid)} ج</span></div>
-  <div>الباقي: <span style="float:left">${f(rest)} ج</span></div><hr>
-  ${v.war?`<div><b>ضمان ${v.war.m} شهر حتى ${warEnd(v)}</b></div><hr>`:''}
-  <p>شكرًا لتعاملكم معنا</p>
-  <script>window.onload=()=>{window.print();setTimeout(()=>window.close(),500)}<\/script></body></html>`);
-  w.document.close();
+function sharePic(v){
+  const waNum=formatWaPhone(v.phone);
+  picture(v,url=>{
+    const bin=atob(url.split(',')[1]);
+    const file=new File([Uint8Array.from(bin,c=>c.charCodeAt(0))],`invoice-${v.n}.png`,{type:'image/png'});
+    const openWaChat=()=>{
+      if(waNum){
+        window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(text(v))}`,'_blank','noopener');
+      }
+    };
+    const downAndWa=()=>{
+      const a=document.createElement('a');a.href=url;a.download=file.name;a.click();
+      if(waNum){
+        toast('تم حفظ الصورة، جاري فتح واتساب العميل...');
+        setTimeout(openWaChat,600);
+      }else{
+        toast('تم حفظ صورة الفاتورة');
+      }
+    };
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      const shareData={files:[file]};
+      if(waNum) shareData.text=`فاتورة رقم ${v.n} - ${v.name} (${v.phone})`;
+      navigator.share(shareData).catch(e=>{if(e.name!='AbortError')downAndWa()});
+    }else{
+      downAndWa();
+    }
+  });
 }
 
 const norm=s=>String(s).toLowerCase().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').trim();
@@ -227,7 +228,7 @@ list(){
       <hr style="border:0;border-top:1px solid var(--line);margin:8px 0">
       ${cinvs.map(v=>`<div class="row mut"><span>#${v.n} (${v.date})</span><span>${f(total(v))} (باقي ${f(total(v)-v.paid)})</span></div>`).join('')}
       <div style="margin-top:8px">
-        <a class="wa sm" target="_blank" rel="noopener" href="https://wa.me/${/^01\d{9}$/.test(norm(phone))?'2'+norm(phone):''}?text=${encodeURIComponent(waMsg)}">إرسال كشف الحساب واتساب</a>
+        <a class="wa sm" target="_blank" rel="noopener" href="https://wa.me/${formatWaPhone(phone)}?text=${encodeURIComponent(waMsg)}">إرسال كشف الحساب واتساب</a>
       </div>
     </div>`;
   }
@@ -240,7 +241,17 @@ list(){
     </div>
   </div>
   ${stmtHtml}
-  <input type="search" id="vs" placeholder="ابحث باسم العميل أو رقم تليفونه">`+(db.invs.map((v,x)=>{const r=total(v)-v.paid;return `<div class="box" data-s="${esc(norm(v.name+' '+(v.phone||'')))}"><div class="row"><b>${v.kind=='sale'?'بيع':'شراء'} #${v.n}، ${esc(v.name)}</b><b>${f(total(v))}</b></div><div class="mut">${v.phone?esc(v.phone)+'، ':''}${v.date}، ${v.lines.map(l=>esc(l.name)+' × '+l.q).join('، ')}</div>${r>0?`<div class="warn">الباقي ${f(r)}</div><input id="pay${x}" type="number" inputmode="decimal" placeholder="مبلغ التحصيل أو السداد"><button class="sm" data-a="pay" data-x="${x}">سجل الدفعة</button>`:''}<button class="sm alt" data-a="copy" data-x="${x}">نسخ</button>${v.kind=='sale'?`<button class="sm alt" data-a="war" data-x="${x}">${v.war?'شيل الضمان':'ضيف ضمان'}</button>`:''}<button class="sm" data-a="pic" data-x="${x}">بيان صورة</button><button class="sm alt" data-a="print" data-x="${x}">طباعة 🖨️</button><a class="wa sm" target="_blank" rel="noopener" href="https://wa.me/${/^01\d{9}$/.test(norm(v.phone||''))?'2'+norm(v.phone):''}?text=${encodeURIComponent(text(v))}">واتساب</a><button class="sm alt" data-a="del" data-x="${x}">حذف</button></div>`}).reverse().join('')||'<p class="mut">لسه مفيش فواتير.</p>');
+  <input type="search" id="vs" placeholder="ابحث باسم العميل أو رقم تليفونه">`+(db.invs.map((v,x)=>{
+    const r=total(v)-v.paid;
+    return `<div class="box" data-s="${esc(norm(v.name+' '+(v.phone||'')))}">
+      <div class="row"><b>${v.kind=='sale'?'بيع':'شراء'} #${v.n}، ${esc(v.name)}</b><b>${f(total(v))}</b></div>
+      <div class="mut">${v.phone?esc(v.phone)+'، ':''}${v.date}، ${v.lines.map(l=>esc(l.name)+' × '+l.q).join('، ')}</div>
+      ${r>0?`<div class="warn">الباقي ${f(r)}</div><input id="pay${x}" type="number" inputmode="decimal" placeholder="مبلغ التحصيل أو السداد"><button class="sm" data-a="pay" data-x="${x}">سجل الدفعة</button>`:''}
+      <button class="sm" style="background:#16a34a;color:#fff" data-a="pic" data-x="${x}">بيان صورة واتساب 📤</button>
+      ${v.kind=='sale'?`<button class="sm alt" data-a="war" data-x="${x}">${v.war?'شيل الضمان':'ضيف ضمان'}</button>`:''}
+      <button class="sm alt" data-a="del" data-x="${x}">حذف</button>
+    </div>`;
+  }).reverse().join('')||'<p class="mut">لسه مفيش فواتير.</p>');
 }
 };
 
@@ -270,7 +281,6 @@ savepin(){db.pin=norm($('npin').value.trim());adminUnlocked=true;toast(db.pin?'�
 dellogo(){delete db.logo;toast('تم حذف الشعار')},
 openstmt(){const v=$('stmt-sel').value;if(!v)return toast('اختر عميلاً أو مورداً أولاً'),'stay';stmtTarget=v},
 closestmt(){stmtTarget=''},
-print(b){printReceipt(db.invs[b.dataset.x]);return 'stay'},
 scan(b){if(!window.Html5Qrcode)return toast('الموبايل ده مش بيدعم قراءة الباركود، اكتب الرقم'),'stay';scanTo=b.dataset.x;$('cam').click();return 'stay'},
 dep(){return move(1)},
 wd(){return move(-1)},
@@ -288,7 +298,6 @@ line(){const i=db.items[$('it').value];if(!i)return toast('اختار صنف ا�
 rm(b){cart.splice(b.dataset.x,1);drawCart();return 'stay'},
 inv(){if(!cart.length)return toast('ضيف أصناف للفاتورة الأول'),'stay';const k=$('k').value,sub=cart.reduce((s,l)=>s+l.q*l.p,0),d=Math.min(num('d'),sub),t=sub-d,pd=$('pd').value===''?t:Math.min(num('pd'),t);const v={n:(db.invs.reduce((m,x)=>Math.max(m,x.n||0),0))+1,kind:k,date:today(),name:$('cn').value.trim()||(k=='sale'?'عميل نقدي':'مورد'),phone:$('ph').value.trim(),lines:cart.map(l=>({...l})),disc:d,paid:pd};if(k=='sale'&&$('wr').checked)v.war=newWar(Math.round(num('wm')));db.invs.push(v);stockMove(v,1);cart=[];tab='list';toast('تم حفظ الفاتورة ✅')},
 pay(b){const x=b.dataset.x,v=db.invs[x],a=num('pay'+x);if(!a)return toast('اكتب المبلغ'),'stay';v.paid=Math.min(total(v),v.paid+a);toast('تم تسجيل الدفعة')},
-copy(b){copy(text(db.invs[b.dataset.x]));return 'stay'},
 del(b){if(db.pin&&!adminUnlocked)return toast('حذف الفواتير متاح للمدير فقط 🔐'),'stay';if(!armed(b))return 'stay';const [v]=db.invs.splice(b.dataset.x,1);stockMove(v,-1)},
 backup(){const s=JSON.stringify(db);localStorage.setItem('mh_last_bk',String(Date.now()));$('bk').value=s;copy(s);return 'stay'},
 savefile(){localStorage.setItem('mh_last_bk',String(Date.now()));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download=`mahalawy-backup-${today()}.json`;a.click();toast('تم تحميل ملف النسخة الاحتياطية')},
