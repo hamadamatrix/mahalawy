@@ -26,7 +26,7 @@ button,.wa{background:var(--acc);color:var(--on);border:0;font-weight:700;cursor
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:20}
 nav button{background:none;color:var(--mut);border-radius:0;margin:0;padding:11px 2px;font-size:.73rem}
 nav button.on{color:var(--acc);box-shadow:inset 0 3px var(--acc)}
-#msg{z-index:30;position:fixed;bottom:80px;left:12px;right:12px;background:var(--ink);color:var(--bg);padding:8px;border-radius:8px;text-align:center;display:none}
+#msg{z-index:30;position:fixed;bottom:80px;left:12px;right:12px;background:var(--ink);color:var(--bg);padding:10px 12px;border-radius:8px;text-align:center;display:none;font-weight:700}
 .logo-prev{max-height:64px;max-width:140px;border-radius:8px;display:block;margin:6px 0}
 </style>
 </head>
@@ -45,7 +45,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const f=n=>(Math.round(n*100)/100).toLocaleString('en');
 const num=i=>Math.max(0,parseFloat($(i).value)||0);
 const today=()=>new Date().toLocaleDateString('en-CA');
-function toast(t){const m=$('msg');m.textContent=t;m.style.display='block';setTimeout(()=>m.style.display='none',2800)}
+function toast(t,ms=3200){const m=$('msg');m.textContent=t;m.style.display='block';setTimeout(()=>m.style.display='none',ms)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('تعذر الحفظ، خد نسخة احتياطية')}}
 const total=v=>v.lines.reduce((s,l)=>s+l.q*l.p,0)-v.disc;
 const profit=v=>total(v)-v.lines.reduce((s,l)=>s+l.q*l.c,0);
@@ -94,7 +94,7 @@ function picture(v,onReady){
     if(v.disc)row('الخصم',f(v.disc),'#4d6b82');else y+=46;row('الإجمالي',f(t),'#0284c7',36);row('المدفوع',f(v.paid),'#0c2d48');row('الباقي',f(t-v.paid),t>v.paid?'#b3361b':'#0c2d48');
     if(v.war){box(y,3,'#0284c7');put('شهادة ضمان',400,y+46,34,'#0284c7','center','bold');put(`المدة: ${v.war.m} شهر، حتى ${warEnd(v)}`,400,y+86,26,'#0c2d48','center');wl.forEach((s,i)=>put(s,760,y+128+i*38,24))}
     if(v.kind=='sale')put('شكرًا لتعاملكم معنا',400,H-25,28,'#4d6b82','center');
-    onReady(c.toDataURL('image/png'));
+    onReady(c.toDataURL('image/png'), c);
   });
 }
 
@@ -108,29 +108,33 @@ function formatWaPhone(raw){
 
 function sharePic(v){
   const waNum=formatWaPhone(v.phone);
-  picture(v,url=>{
-    const bin=atob(url.split(',')[1]);
-    const file=new File([Uint8Array.from(bin,c=>c.charCodeAt(0))],`invoice-${v.n}.png`,{type:'image/png'});
-    const openWaChat=()=>{
-      if(waNum){
-        window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(text(v))}`,'_blank','noopener');
-      }
-    };
-    const downAndWa=()=>{
-      const a=document.createElement('a');a.href=url;a.download=file.name;a.click();
-      if(waNum){
-        toast('تم حفظ الصورة، جاري فتح واتساب العميل...');
-        setTimeout(openWaChat,600);
-      }else{
-        toast('تم حفظ صورة الفاتورة');
-      }
-    };
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
-      const shareData={files:[file]};
-      if(waNum) shareData.text=`فاتورة رقم ${v.n} - ${v.name} (${v.phone})`;
-      navigator.share(shareData).catch(e=>{if(e.name!='AbortError')downAndWa()});
+  picture(v,(url,canvas)=>{
+    // نسخ الصورة في الحافظة (Clipboard) لسهولة اللصق الفوري داخل شات العميل
+    if(navigator.clipboard && window.ClipboardItem && canvas.toBlob){
+      canvas.toBlob(blob=>{
+        try{ navigator.clipboard.write([new ClipboardItem({'image/png':blob})]); }catch(e){}
+      },'image/png');
+    }
+    // تنزيل الصورة في المعرض كنسخة احتياطية
+    const a=document.createElement('a');
+    a.href=url;
+    a.download=`invoice-${v.n}.png`;
+    a.click();
+
+    // فتح شات العميل مباشرة على واتساب برقم هاتفه بدون إضافة جهة اتصال (نفس wa.me القديم)
+    if(waNum){
+      toast('✅ تم نسخ الصورة! اضغط لصق (Paste) داخل شات العميل', 4500);
+      setTimeout(()=>{
+        window.open(`https://wa.me/${waNum}`, '_blank', 'noopener');
+      }, 350);
     }else{
-      downAndWa();
+      const bin=atob(url.split(',')[1]);
+      const file=new File([Uint8Array.from(bin,c=>c.charCodeAt(0))],`invoice-${v.n}.png`,{type:'image/png'});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){
+        navigator.share({files:[file]}).catch(()=>{});
+      }else{
+        toast('تم حفظ صورة الفاتورة في التنزيلات');
+      }
     }
   });
 }
